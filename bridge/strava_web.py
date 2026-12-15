@@ -19,6 +19,14 @@ BASE_URL = "https://www.strava.com"
 CSRF_PARAM = re.compile(r'<meta[^>]+name="csrf-param"[^>]+content="([^"]+)"')
 CSRF_TOKEN = re.compile(r'<meta[^>]+name="csrf-token"[^>]+content="([^"]+)"')
 FIT_SIGNATURE = b".FIT"
+TOKEN_REFRESH_INSTRUCTIONS = (
+    "To update:\n"
+    '1. Sign in at strava.com with "Remember me" checked (log out first if already signed in and the cookie is missing).\n'
+    "2. Open DevTools (F12 / Cmd+Opt+I) and copy the strava_remember_token cookie:\n"
+    "   - Firefox: Storage -> Cookies -> https://www.strava.com\n"
+    "   - Chrome: Application -> Cookies -> https://www.strava.com\n"
+    "3. Paste it into STRAVA_REMEMBER_TOKEN in the container config and restart."
+)
 
 
 class StravaWebError(RuntimeError):
