@@ -10,7 +10,7 @@ from .classify import MATCH_TOLERANCE_SECONDS, Kind, StravaActivity, classify
 from .db import Database, Ride
 from .garmin import GarminClient
 from .notify import Notifier
-from .strava_web import RememberToken, StravaWeb, StravaWebError, write_private
+from .strava_web import TOKEN_REFRESH_INSTRUCTIONS, RememberToken, StravaWeb, StravaWebError, write_private
 
 log = logging.getLogger(__name__)
 
@@ -146,4 +146,7 @@ class Processor:
         expires_at = self._remember_token.expires_at()
         if expires_at - time.time() < TOKEN_WARNING_SECONDS:
             when = time.strftime("%Y-%m-%d", time.localtime(expires_at))
-            self._notifier.send(f"Strava remember token expires {when}; paste a fresh one into the container.", key="strava_token")
+            self._notifier.send(
+                f"Strava remember token expires {when}.\n\n{TOKEN_REFRESH_INSTRUCTIONS}",
+                key="strava_token",
+            )

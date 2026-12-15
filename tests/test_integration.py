@@ -143,7 +143,9 @@ def test_ride_that_arrives_while_strava_rejects_the_token_syncs_once_it_is_repla
 
     post_and_process(TestClient(create_app(bridge)), bridge, strava_payload())
     assert bridge.db.ride("1001") is None
-    assert "rejected the remember token" in json.loads(telegram.calls[0].request.body)["text"]
+    alert = json.loads(telegram.calls[0].request.body)["text"]
+    assert "rejected the remember token" in alert
+    assert "Firefox:" in alert and "Chrome:" in alert
 
     responses.remove(rejected)
     mock_strava_delete()

@@ -88,7 +88,10 @@ def test_token_check_that_cannot_log_in_alerts_and_stays_scheduled(db):
     worker = Worker(db, StubProcessor(StravaAuthError("Strava rejected the remember token (not logged in)")), notifier, 3600)
     db.enqueue("token_check", {})
     worker.tick()
-    assert "rejected" in notifier.messages[0]
+    message = notifier.messages[0]
+    assert "rejected" in message
+    assert "Firefox: Storage -> Cookies -> https://www.strava.com" in message
+    assert "Chrome: Application -> Cookies -> https://www.strava.com" in message
     assert db.has_pending("token_check") and db.count_jobs("failed") == 0
 
 

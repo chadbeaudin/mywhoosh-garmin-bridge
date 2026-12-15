@@ -185,7 +185,12 @@ def test_duplicate_of_ride_without_a_strava_id_is_flagged_not_deleted(db, tmp_pa
 def test_check_warns_when_strava_token_expires_soon(db, tmp_path):
     h = Harness(db, tmp_path, token_expires=time.time() + 2 * 86400)
     h.processor.check_remember_token()
-    assert "expires" in h.notifier.messages[0]
+    message = h.notifier.messages[0]
+    assert "expires" in message
+    assert "Remember me" in message
+    assert "Firefox: Storage -> Cookies -> https://www.strava.com" in message
+    assert "Chrome: Application -> Cookies -> https://www.strava.com" in message
+    assert "STRAVA_REMEMBER_TOKEN" in message
 
 
 def test_check_raises_when_strava_rejects_a_token_that_has_not_expired(db, tmp_path):
