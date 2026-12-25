@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from . import fit
 from .config import Settings
 from .db import Database
-from .strava_web import RememberToken, StravaWeb
+from .strava_web import SessionCookie, StravaWeb
 
 ACTIVITY_ID = re.compile(r"^(?:https?://www\.strava\.com/activities/)?(\d+)")
 
@@ -36,7 +36,7 @@ def main() -> None:
         sys.exit("usage: python -m bridge.replay <Strava activity ID or URL>")
     settings = Settings.from_env()
     activity_id = parse_activity_id(sys.argv[1])
-    strava_web = StravaWeb(RememberToken(settings.strava_remember_token, settings.strava_token_file), settings.strava_athlete_id)
+    strava_web = StravaWeb(SessionCookie(settings.strava_session_cookie, settings.strava_session_file), settings.strava_athlete_id)
     replay(activity_id, settings.strava_athlete_id, strava_web, Database(settings.db_path))
     print(f"Queued Strava activity {activity_id}; the running bridge will process it shortly.")
 

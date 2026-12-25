@@ -10,11 +10,9 @@ from .classify import MATCH_TOLERANCE_SECONDS, Kind, StravaActivity, classify
 from .db import Database, Ride
 from .garmin import GarminClient
 from .notify import Notifier
-from .strava_web import TOKEN_REFRESH_INSTRUCTIONS, RememberToken, StravaWeb, StravaWebError, write_private
+from .strava_web import StravaWeb, StravaWebError, write_private
 
 log = logging.getLogger(__name__)
-
-TOKEN_WARNING_SECONDS = 5 * 24 * 3600
 
 
 def strava_link(activity_id: int) -> str:
@@ -36,7 +34,6 @@ class Processor:
         db: Database,
         garmin: GarminClient,
         strava_web: StravaWeb,
-        remember_token: RememberToken,
         notifier: Notifier,
         dry_run: bool,
         backup_dir: Path,
@@ -44,7 +41,6 @@ class Processor:
         self._db = db
         self._garmin = garmin
         self._strava_web = strava_web
-        self._remember_token = remember_token
         self._notifier = notifier
         self._dry_run = dry_run
         self._backup_dir = backup_dir
@@ -59,8 +55,7 @@ class Processor:
 
     def _strava_status(self) -> str:
         self._strava_web.check_login()
-        expires = time.strftime("%Y-%m-%d", time.localtime(self._remember_token.expires_at()))
-        return f"connected, token expires {expires}"
+        return "connected"
 
     def _garmin_status(self) -> str:
         self._garmin.login()
@@ -140,13 +135,5 @@ class Processor:
         self._db.save_ride(replace(ride, strava_duplicate_id=activity.id, status="duplicate_deleted"))
         self._notifier.send(f"Deleted Garmin duplicate {label(activity)} from Strava; its original is saved as {backup}.")
 
-    def check_remember_token(self) -> None:
-        """Log in to Strava, which raises if the cookie no longer works, and warn before it expires."""
+    def check_strava_login(self) -> None:
         self._strava_web.check_login()
-        expires_at = self._remember_token.expires_at()
-        if expires_at - time.time() < TOKEN_WARNING_SECONDS:
-            when = time.strftime("%Y-%m-%d", time.localtime(expires_at))
-            self._notifier.send(
-                f"Strava remember token expires {when}.\n\n{TOKEN_REFRESH_INSTRUCTIONS}",
-                key="strava_token",
-            )
