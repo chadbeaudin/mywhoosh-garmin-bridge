@@ -17,7 +17,7 @@ class Settings:
     garmin_password: str
     bridge_secret: str
     strava_athlete_id: int
-    strava_remember_token: str | None
+    strava_session_cookie: str | None
     telegram_bot_token: str | None
     telegram_chat_id: str | None
     data_dir: Path
@@ -35,8 +35,8 @@ class Settings:
         return self.data_dir / "garmin_tokens"
 
     @property
-    def strava_token_file(self) -> Path:
-        return self.data_dir / "strava_remember_token"
+    def strava_session_file(self) -> Path:
+        return self.data_dir / "strava_session"
 
     @property
     def strava_backup_dir(self) -> Path:
@@ -52,7 +52,7 @@ class Settings:
             garmin_password=env["GARMIN_PASSWORD"],
             bridge_secret=env["BRIDGE_SECRET"],
             strava_athlete_id=int(env["STRAVA_ATHLETE_ID"]),
-            strava_remember_token=env.get("STRAVA_REMEMBER_TOKEN") or None,
+            strava_session_cookie=env.get("STRAVA_SESSION_COOKIE", "").strip() or None,
             telegram_bot_token=env.get("TELEGRAM_BOT_TOKEN") or None,
             telegram_chat_id=env.get("TELEGRAM_CHAT_ID") or None,
             data_dir=Path(env.get("DATA_DIR", "/data")),

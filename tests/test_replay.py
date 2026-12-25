@@ -3,13 +3,13 @@ import responses
 
 from bridge.classify import Kind, StravaActivity, classify
 from bridge.replay import parse_activity_id, replay
-from bridge.strava_web import BASE_URL, RememberToken, StravaWeb, StravaWebError
+from bridge.strava_web import BASE_URL, SessionCookie, StravaWeb, StravaWebError
 
-from .conftest import ATHLETE_ID, RIDE_START, make_fit, make_jwt
+from .conftest import ATHLETE_ID, RIDE_START, make_fit
 
 
 def strava_web(tmp_path) -> StravaWeb:
-    return StravaWeb(RememberToken(make_jwt(), tmp_path / "token"), ATHLETE_ID)
+    return StravaWeb(SessionCookie("configured", tmp_path / "session"), ATHLETE_ID)
 
 
 def mock_download(activity_id: int, body: bytes, status: int = 200):

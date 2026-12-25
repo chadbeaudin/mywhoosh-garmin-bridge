@@ -12,7 +12,7 @@ from .db import Database
 from .garmin import GarminClient
 from .notify import Notifier
 from .processor import Processor
-from .strava_web import RememberToken, StravaWeb
+from .strava_web import SessionCookie, StravaWeb
 from .worker import Worker
 
 log = logging.getLogger(__name__)
@@ -41,12 +41,12 @@ class Bridge:
 def build(settings: Settings) -> Bridge:
     db = Database(settings.db_path)
     notifier = Notifier(db, settings.telegram_bot_token, settings.telegram_chat_id)
-    remember_token = RememberToken(settings.strava_remember_token, settings.strava_token_file)
     processor = Processor(
         db=db,
         garmin=GarminClient(settings.garmin_username, settings.garmin_password, settings.garmin_token_dir),
-        strava_web=StravaWeb(remember_token, settings.strava_athlete_id),
-        remember_token=remember_token,
+        strava_web=StravaWeb(
+            SessionCookie(settings.strava_session_cookie, settings.strava_session_file), settings.strava_athlete_id,
+        ),
         notifier=notifier,
         dry_run=settings.dry_run,
         backup_dir=settings.strava_backup_dir,

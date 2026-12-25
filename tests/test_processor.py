@@ -10,18 +10,18 @@ from bridge.processor import Processor, describe
 from bridge.strava_web import StravaAuthError, StravaWebError
 
 from .conftest import RIDE_START, garmin_duplicate_payload, make_fit, strava_payload
-from .fakes import FakeGarmin, FakeNotifier, FakeRememberToken, FakeStravaWeb
+from .fakes import FakeGarmin, FakeNotifier, FakeStravaWeb
 
 
 class Harness:
-    def __init__(self, db, backup_dir, garmin_starts=None, dry_run=False, strava_error=None, download_error=None, token_expires=None):
+    def __init__(self, db, backup_dir, garmin_starts=None, dry_run=False, strava_error=None, download_error=None):
         self.db = db
         self.garmin = FakeGarmin(garmin_starts)
         self.strava = FakeStravaWeb(make_fit(), strava_error, download_error)
         self.notifier = FakeNotifier()
         self.processor = Processor(
             db, self.garmin, self.strava,
-            FakeRememberToken(token_expires or time.time() + 30 * 86400), self.notifier, dry_run, backup_dir,
+            self.notifier, dry_run, backup_dir,
         )
 
     def upload_ride(self) -> bytes:
@@ -160,7 +160,7 @@ def test_dry_run_verifies_but_only_reports(db, tmp_path):
 
 
 def test_failed_delete_notifies_with_link(db, tmp_path):
-    h = Harness(db, tmp_path, strava_error=StravaWebError("Strava rejected the remember token (not logged in)"))
+    h = Harness(db, tmp_path, strava_error=StravaWebError("Strava rejected the session cookie (not logged in)"))
     h.upload_ride()
     h.processor.handle_activity(garmin_duplicate_payload())
     assert db.ride("1001").status == "duplicate_delete_failed"
@@ -182,26 +182,15 @@ def test_duplicate_of_ride_without_a_strava_id_is_flagged_not_deleted(db, tmp_pa
     assert "/activities/1002" in h.notifier.messages[0]
 
 
-def test_check_warns_when_strava_token_expires_soon(db, tmp_path):
-    h = Harness(db, tmp_path, token_expires=time.time() + 2 * 86400)
-    h.processor.check_remember_token()
-    message = h.notifier.messages[0]
-    assert "expires" in message
-    assert "Remember me" in message
-    assert "Firefox: Storage -> Cookies -> https://www.strava.com" in message
-    assert "Chrome: Application -> Cookies -> https://www.strava.com" in message
-    assert "STRAVA_REMEMBER_TOKEN" in message
-
-
-def test_check_raises_when_strava_rejects_a_token_that_has_not_expired(db, tmp_path):
-    h = Harness(db, tmp_path, strava_error=StravaAuthError("Strava rejected the remember token (not logged in)"))
+def test_check_raises_when_strava_rejects_the_cookie(db, tmp_path):
+    h = Harness(db, tmp_path, strava_error=StravaAuthError("Strava rejected the session cookie (not logged in)"))
     with pytest.raises(StravaAuthError, match="rejected"):
-        h.processor.check_remember_token()
+        h.processor.check_strava_login()
 
 
-def test_check_is_quiet_for_a_working_token(db, tmp_path):
+def test_check_is_quiet_for_a_working_cookie(db, tmp_path):
     h = Harness(db, tmp_path)
-    h.processor.check_remember_token()
+    h.processor.check_strava_login()
     assert h.notifier.messages == []
 
 
@@ -211,11 +200,10 @@ def test_describe_gives_the_ride_time():
 
 def test_log_connections_reports_each_service(db, tmp_path, caplog):
     caplog.set_level(logging.INFO, logger="bridge.processor")
-    h = Harness(db, tmp_path, token_expires=1893456000)
+    h = Harness(db, tmp_path)
     h.processor.log_connections()
-    expires = time.strftime("%Y-%m-%d", time.localtime(1893456000))
     assert [r.getMessage() for r in caplog.records] == [
-        f"Strava: connected, token expires {expires}",
+        "Strava: connected",
         "Garmin: connected",
         "Telegram: not configured",
     ]
@@ -223,11 +211,11 @@ def test_log_connections_reports_each_service(db, tmp_path, caplog):
 
 def test_a_failed_connection_is_logged_and_the_rest_still_run(db, tmp_path, caplog):
     caplog.set_level(logging.INFO, logger="bridge.processor")
-    h = Harness(db, tmp_path, strava_error=StravaWebError("Strava rejected the remember token (not logged in)"))
+    h = Harness(db, tmp_path, strava_error=StravaWebError("Strava rejected the session cookie (not logged in)"))
     h.garmin.login_error = RuntimeError("Garmin down")
     h.processor.log_connections()
     assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
-        ("ERROR", "Strava: connection failed: Strava rejected the remember token (not logged in)"),
+        ("ERROR", "Strava: connection failed: Strava rejected the session cookie (not logged in)"),
         ("ERROR", "Garmin: connection failed: Garmin down"),
         ("INFO", "Telegram: not configured"),
     ]

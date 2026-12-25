@@ -4,7 +4,7 @@ import threading
 from .db import Database, Job
 from .notify import Notifier
 from .processor import Processor
-from .strava_web import TOKEN_REFRESH_INSTRUCTIONS, StravaAuthError
+from .strava_web import SESSION_REFRESH_INSTRUCTIONS, StravaAuthError
 
 log = logging.getLogger(__name__)
 
@@ -42,20 +42,20 @@ class Worker(threading.Thread):
             if job.kind == "strava_activity":
                 self._processor.handle_activity(job.payload)
             elif job.kind == "token_check":
-                self._processor.check_remember_token()
+                self._processor.check_strava_login()
             self._db.complete(job)
         except StravaAuthError as e:
-            self._wait_for_token(job, e)
+            self._wait_for_login(job, e)
         except Exception as e:
             self._retry_or_fail(job, e)
         return True
 
-    def _wait_for_token(self, job: Job, error: StravaAuthError) -> None:
-        # Retrying can't fix a bad token, so the job keeps its attempts and runs once the token is replaced.
-        log.warning("Job %s (%s) is waiting for a working Strava token: %s", job.id, job.kind, error)
+    def _wait_for_login(self, job: Job, error: StravaAuthError) -> None:
+        # Retrying can't fix a bad cookie, so the job keeps its attempts and runs once the cookie is replaced.
+        log.warning("Job %s (%s) is waiting for a working Strava session cookie: %s", job.id, job.kind, error)
         self._db.postpone(job, RETRY_DELAY_SECONDS, str(error))
         self._notifier.send(
-            f"{error}. Rides wait until the Strava remember token is replaced.\n\n{TOKEN_REFRESH_INSTRUCTIONS}",
+            f"{error}. Rides wait until the Strava session cookie is replaced.\n\n{SESSION_REFRESH_INSTRUCTIONS}",
             key="strava_login",
         )
 

@@ -12,7 +12,7 @@ from bridge import garmin, strava_web
 from bridge.app import build, create_app
 from bridge.config import Settings
 
-from .conftest import ATHLETE_ID, garmin_duplicate_payload, make_fit, make_jwt, strava_payload
+from .conftest import ATHLETE_ID, garmin_duplicate_payload, make_fit, strava_payload
 from .test_garmin import FakeGarminApi
 from .test_strava_web import ABOUT_HTML
 
@@ -23,7 +23,7 @@ def settings(tmp_path, dry_run: bool) -> Settings:
     return Settings.from_env({
         "GARMIN_USERNAME": "g@example.com", "GARMIN_PASSWORD": "gp",
         "BRIDGE_SECRET": "s3cret", "STRAVA_ATHLETE_ID": str(ATHLETE_ID),
-        "STRAVA_REMEMBER_TOKEN": make_jwt(), "TELEGRAM_BOT_TOKEN": "BOT", "TELEGRAM_CHAT_ID": "42",
+        "STRAVA_SESSION_COOKIE": "configured", "TELEGRAM_BOT_TOKEN": "BOT", "TELEGRAM_CHAT_ID": "42",
         "DATA_DIR": str(tmp_path), "DRY_RUN": str(dry_run).lower(),
     })
 
@@ -135,7 +135,7 @@ def test_ride_strava_cannot_supply_as_fit_is_retried_without_uploading(tmp_path,
 
 
 @responses.activate
-def test_ride_that_arrives_while_strava_rejects_the_token_syncs_once_it_is_replaced(tmp_path, garmin_api):
+def test_ride_that_arrives_while_strava_rejects_the_cookie_syncs_once_it_is_replaced(tmp_path, garmin_api):
     base = strava_web.BASE_URL
     rejected = responses.get(f"{base}/me", status=302, headers={"Location": f"{base}/login"})
     telegram = responses.post(TELEGRAM, json={"ok": True})
@@ -144,7 +144,7 @@ def test_ride_that_arrives_while_strava_rejects_the_token_syncs_once_it_is_repla
     post_and_process(TestClient(create_app(bridge)), bridge, strava_payload())
     assert bridge.db.ride("1001") is None
     alert = json.loads(telegram.calls[0].request.body)["text"]
-    assert "rejected the remember token" in alert
+    assert "rejected the session cookie" in alert
     assert "Firefox:" in alert and "Chrome:" in alert
 
     responses.remove(rejected)
@@ -168,6 +168,6 @@ def test_worker_logs_live_connections_on_start(tmp_path, garmin_api, caplog):
     bridge.worker.run()
 
     messages = [r.getMessage() for r in caplog.records]
-    assert messages[0].startswith("Strava: connected, token expires ")
+    assert messages[0] == "Strava: connected"
     assert messages[1:] == ["Garmin: connected", "Telegram: connected"]
     assert garmin_api.instances[0].tokenstore == str(tmp_path / "garmin_tokens")

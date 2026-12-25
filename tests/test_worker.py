@@ -19,7 +19,7 @@ class StubProcessor:
             raise self.error
         self.handled.append(payload)
 
-    def check_remember_token(self) -> None:
+    def check_strava_login(self) -> None:
         if self.error:
             raise self.error
         self.token_checks += 1
@@ -66,9 +66,9 @@ def make_due(db) -> None:
     db._execute("UPDATE jobs SET run_after = 0 WHERE status = 'pending'")
 
 
-def test_ride_waits_for_a_working_strava_token_then_syncs(db):
+def test_ride_waits_for_a_working_strava_login_then_syncs(db):
     notifier = FakeNotifier()
-    processor = StubProcessor(StravaAuthError("Strava remember token has expired"))
+    processor = StubProcessor(StravaAuthError("Strava rejected the session cookie (not logged in)"))
     worker = Worker(db, processor, notifier, token_check_interval_seconds=3600)
     db.enqueue("strava_activity", {"id": 1})
     for _ in range(MAX_ATTEMPTS + 1):
@@ -76,7 +76,7 @@ def test_ride_waits_for_a_working_strava_token_then_syncs(db):
         make_due(db)
     assert db.next_job().attempts == 0
     assert db.count_jobs("failed") == 0
-    assert "expired" in notifier.messages[0] and "Gave up" not in " ".join(notifier.messages)
+    assert "rejected" in notifier.messages[0] and "Gave up" not in " ".join(notifier.messages)
 
     processor.error = None
     run_all(worker, db)
@@ -85,7 +85,7 @@ def test_ride_waits_for_a_working_strava_token_then_syncs(db):
 
 def test_token_check_that_cannot_log_in_alerts_and_stays_scheduled(db):
     notifier = FakeNotifier()
-    worker = Worker(db, StubProcessor(StravaAuthError("Strava rejected the remember token (not logged in)")), notifier, 3600)
+    worker = Worker(db, StubProcessor(StravaAuthError("Strava rejected the session cookie (not logged in)")), notifier, 3600)
     db.enqueue("token_check", {})
     worker.tick()
     message = notifier.messages[0]

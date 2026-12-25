@@ -42,14 +42,6 @@ class FakeStravaWeb:
         self.deleted.append(activity_id)
 
 
-class FakeRememberToken:
-    def __init__(self, expires_at: float | None = None):
-        self._expires_at = expires_at
-
-    def expires_at(self) -> float | None:
-        return self._expires_at
-
-
 class FakeNotifier:
     def __init__(self):
         self.messages: list[str] = []

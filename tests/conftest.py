@@ -1,7 +1,3 @@
-import base64
-import json
-import time
-
 import pytest
 from fit_tool.fit_file_builder import FitFileBuilder
 from fit_tool.profile.messages.device_info_message import DeviceInfoMessage
@@ -36,12 +32,6 @@ def make_fit(start: int | None = RIDE_START, created: int | None = RIDE_START, d
         session.total_elapsed_time = 3600
         builder.add(session)
     return builder.build().to_bytes()
-
-
-def make_jwt(sub: int = ATHLETE_ID, exp: float | None = None) -> str:
-    def b64(obj: dict) -> str:
-        return base64.urlsafe_b64encode(json.dumps(obj).encode()).decode().rstrip("=")
-    return f"{b64({'alg': 'HS256'})}.{b64({'sub': sub, 'exp': exp or time.time() + 30 * 86400})}.sig"
 
 
 def strava_payload(**overrides) -> dict:

@@ -19,13 +19,13 @@ It only ever deletes a Strava activity it caused; outdoor Garmin rides are never
    ```sh
    docker exec -it mywhoosh-garmin-bridge python -m bridge.garmin_login
    ```
-4. **Strava remember token** (for downloading rides and deleting the duplicate): log in at strava.com in a browser, open DevTools → Application → Cookies → `https://www.strava.com`, and copy the value of `strava_remember_token`. It expires after about 30 days; the bridge warns over Telegram 5 days before, and when Strava stops accepting it. Rides that arrive while the token doesn't work wait, and sync once you paste a fresh one.
+4. **Strava session cookie** (for downloading rides and deleting the duplicate): log in at strava.com in a browser, open DevTools → Application (Storage in Firefox) → Cookies → `https://www.strava.com`, and copy the value of `_strava4_session` into `STRAVA_SESSION_COOKIE`. Don't log out in that browser afterwards, because that ends the bridge's session too. The cookie has no readable expiry date, so the bridge can't warn ahead; it alerts over Telegram when Strava stops accepting it. Rides that arrive while the cookie doesn't work wait, and sync once you paste a fresh one.
 5. In StreetSweep's worker container set `BRIDGE_URL=http://<unraid-ip>:8095/events`, `BRIDGE_SECRET` (same value) and `BRIDGE_ATHLETE_ID`.
 6. Leave `DRY_RUN=true` for the first ride. The Telegram message and log show which Strava activity it would delete; when that's right, set `DRY_RUN=false`. If it instead says the activity doesn't match the ride the bridge uploaded, leave dry run on: nothing will be deleted until that check passes.
 
 ### Recovering a missed ride
 
-If a ride never reached the bridge (for example the Strava token had expired), queue it by activity ID or URL:
+If a ride never reached the bridge (for example the container was stopped), queue it by activity ID or URL:
 ```sh
 docker exec mywhoosh-garmin-bridge python -m bridge.replay https://www.strava.com/activities/<id>
 ```
